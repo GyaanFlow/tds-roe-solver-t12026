@@ -287,6 +287,35 @@
               "title": "Q16: Geometric Reasoning — Tangram"
             }
           ]
+        },
+        {
+          "id": "roe",
+          "label": "ROE (29 November)",
+          "group": "Standard Exams",
+          "description": "Beginner guides for the live maze and the four webcam and voice games: times, marks, set-up and troubleshooting.",
+          "solverCount": 5,
+          "questions": [
+            {
+              "id": "q-maze-roe",
+              "title": "The maze: find tasks and solve them"
+            },
+            {
+              "id": "q-air-guitar",
+              "title": "Air Guitar"
+            },
+            {
+              "id": "q-sign-language",
+              "title": "Sign Language"
+            },
+            {
+              "id": "q-celebrity-selfie",
+              "title": "Celebrity Selfie"
+            },
+            {
+              "id": "q-funny-singing",
+              "title": "Funny Singing"
+            }
+          ]
         }
       ]
     },

@@ -23,6 +23,7 @@ const SITE_URL = 'https://tds-portal-solver.vercel.app';
 // Hand-written labels and blurbs (labels mirror TERM_EXAMS in app.js; check.mjs asserts they match).
 const EXAMS = {
   T32026: [
+    ['roe', 'Standard Exams', 'ROE (29 November)', 'Beginner guides for the live maze and the four webcam and voice games: times, marks, set-up and troubleshooting.'],
     ['ga1', 'Weekly Graded Assignments', 'GA 1 (Developer Tools)', 'Developer tooling, API servers, Git forensics and an agent ledger — including live-API questions.'],
     ['ga2', 'Weekly Graded Assignments', 'GA 2 (API Engineering & Cloud Services)', 'Statistics APIs, CORS, OAuth JWKS verification, Redis counters, Prometheus observability, and LLM endpoints.'],
     ['ga3', 'Weekly Graded Assignments', 'GA 3 (Agent Safety & Trading Games)', 'A2A invoice agent, taint-aware mailroom executor, incident-trace agent, a 3D face model guide, an in-browser face-morph video maker and a morph-difficulty ranking helper — plus the guess-your-number helper and Humans Only drawing game guide.'],

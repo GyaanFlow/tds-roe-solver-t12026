@@ -732,7 +732,7 @@ async function checkGuideCodeBlocks() {
   assert(app.includes("wrapper?.querySelector('code') || wrapper?.querySelector('pre')") && app.includes("replace(/\\u200b/g, '')"), 'Copy must work on refilled boxes and strip zero-width spaces.');
   const ui = await importFresh('solvers/T32026/p1/ui.js');
   assert(ui.oneLine('<p>a\nb</p><pre class="x"><code>l1\r\n\r\nl3</code></pre>') === '<p>a b</p><pre class="x"><code>l1&#10;&#10;l3</code></pre>', 'Guide code blocks must keep their line breaks as entities.');
-  for (const exam of ['ga3', 'ga4', 'ga5', 'p1']) {
+  for (const exam of ['roe', 'ga3', 'ga4', 'ga5', 'p1']) {
     const registry = await importFresh(`solvers/T32026/${exam}/registry.js`);
     for (const solver of registry.solvers) {
       const html = (await solver.solve('student.one@ds.study.iitm.ac.in')).guide || '';
@@ -740,6 +740,19 @@ async function checkGuideCodeBlocks() {
       assert(!/[\r\n]/.test(html.slice(html.lastIndexOf('</style>') + 8)), `${exam} ${solver.id}: guide has a newline after its style block.`);
     }
   }
+}
+
+// The T3 ROE is played live and marked on the exam's servers: it must stay a guide for the five live questions.
+async function checkT3Roe() {
+  const roe = await importFresh('solvers/T32026/roe/registry.js');
+  assert(roe.solvers.map((s) => s.id).join() === 'q-maze-roe,q-air-guitar,q-sign-language,q-celebrity-selfie,q-funny-singing', 'T3 ROE must list the five questions in exam order.');
+  for (const solver of roe.solvers) {
+    const result = await solver.solve('');
+    assert(result.type === 'guide' && result.answer.trim() && result.guide.includes('class="p1"') && !/\b(answer|solution)s?\b/i.test(result.guide.replace(/<style>[\s\S]*?<\/style>|<[^>]+>/g, ' ')), `T3 ROE ${solver.id} must be a guide with clean wording.`);
+  }
+  const before = Date.parse('2026-11-29T13:00:00+05:30');
+  const after = Date.parse('2026-11-29T15:00:00+05:30');
+  assert(roe.timeChip(true, before).tone === 'warn' && roe.timeChip(true, after).tone === 'bad' && roe.timeChip(false, before).tone === 'warn' && roe.timeChip(false, after).tone === 'bad', 'T3 ROE time chips are wrong.');
 }
 
 async function checkT3Ga5Direct(solvers, api, tools, seedrandom) {
@@ -916,6 +929,7 @@ async function checkT3Ga5(solvers, metadata) {
 
   checkSessionTokenPolicy();
   await checkGuideCodeBlocks();
+  await checkT3Roe();
   await checkT3Ga5Direct(solvers, api, tools, seedrandom);
 
   // Solvers: direct URLs for Q1/Q4, matrix for Q2, guides for Q3/Q5, no network, clean HTML.
