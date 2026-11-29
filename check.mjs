@@ -754,6 +754,9 @@ async function checkT3Roe() {
   new Function(`return ${script}`);
   const guitar = (await roe.solvers[1].solve('')).guide;
   assert(!script.includes('`') && script.includes('air-guitar/start') && script.includes('outputLatency || context.baseLatency || 0') && guitar.includes('allow pasting') && guitar.includes('__airGuitarRunning'), 'T3 ROE Air Guitar script is missing or broken.');
+  const { SIGN_LANGUAGE_SCRIPT: sign } = await importFresh('solvers/T32026/roe/sign-language-script.js');
+  new Function(`return ${sign}`);
+  assert(!sign.includes('`') && sign.includes('sign-language/start') && sign.includes('sign-language/finish') && (await roe.solvers[2].solve('')).guide.includes('__signRunning'), 'T3 ROE Sign Language script is missing or broken.');
   const before = Date.parse('2026-11-29T13:00:00+05:30');
   const after = Date.parse('2026-11-29T15:00:00+05:30');
   assert(roe.timeChip(true, before).tone === 'warn' && roe.timeChip(true, after).tone === 'bad' && roe.timeChip(false, before).tone === 'warn' && roe.timeChip(false, after).tone === 'bad', 'T3 ROE time chips are wrong.');

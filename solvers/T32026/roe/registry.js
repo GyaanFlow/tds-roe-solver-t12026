@@ -1,8 +1,9 @@
 // T3 2026 ROE (Sunday 29 November 2026). Every question is played live and marked on the exam's game servers. The exam rules
-// allow code and automation: Air Guitar has a console script; the other questions are guides.
+// allow code and automation: Air Guitar and Sign Language have console scripts; the other questions are guides.
 // Facts about marks and times come from exam-tds-2026-09-roe.js and the maze's public timetable.
 import { page, card, details, escapeHtml } from '../p1/ui.js';
 import { AIR_GUITAR_SCRIPT } from './air-guitar-script.js';
+import { SIGN_LANGUAGE_SCRIPT } from './sign-language-script.js';
 
 const pre = (text) => `<pre><code>${escapeHtml(text)}</code></pre>`;
 const list = (items) => `<ol>${items.map((item) => `<li>${item}</li>`).join('')}</ol>`;
@@ -134,9 +135,34 @@ export const solvers = [
     id: 'q-sign-language',
     title: 'Sign Language',
     marks: 15,
-    summary: 'Fingerspell I LOVE AI with one hand in American Sign Language. The game shows each shape and lets you practise.',
+    summary: 'Copy the script from the guide, open the Sign Language game page, press Ctrl + Shift + J, paste and press Enter. Then Get my result, Check, Save.',
+    chipText: 'Console script',
     sections: [
-      card('How it works', `<p>Spell <strong>I LOVE AI</strong> one letter at a time: I, L, O, V, E, A, I. A hand-tracking model reads your webcam.</p><p>Your marks are your best score × 15. ${GAME_DEADLINE}</p>${HAND_IN}`, 'accent'),
+      card('Before you start', bullets([
+        'You need a <strong>laptop or computer</strong> with Chrome or Edge. No camera is needed for the script.',
+        'The game closes at <strong>1:45 PM IST</strong> on 29 November (2:00 PM with a time accommodation).',
+        'It takes about <strong>10 seconds</strong>. The exam rules allow code and automation.',
+      ])),
+      card('Step 1: copy the script', `<p>Press the small <strong>Copy</strong> button above the black box.</p>${pre(SIGN_LANGUAGE_SCRIPT)}`, 'accent'),
+      card('Step 2: run it', list([
+        'Open your <a href="https://exam.sanand.workers.dev/tds-2026-09-roe" target="_blank" rel="noopener noreferrer">ROE exam page</a> and sign in with your IIT Madras account.',
+        'Find <strong>Sign Language</strong> and press <strong>Open Sign Language</strong>. A new tab opens.',
+        'Wait until the page shows you are signed in and the practice letters appear.',
+        'Press <strong>Ctrl + Shift + J</strong> (Mac: <strong>Cmd + Option + J</strong>). A box called the Console opens.',
+        'Click in the Console, paste (<strong>Ctrl + V</strong>) and press <strong>Enter</strong>. If it refuses the paste, type <code>allow pasting</code>, press Enter, then paste again.',
+        'Wait until it says <strong>Saved</strong> with your score.',
+      ])),
+      card('Step 3: save your marks', list([
+        'Go back to the exam tab. Under Sign Language press <strong>Get my result</strong>.',
+        'Press <strong>Check</strong>.',
+        'Press <strong>Save</strong>. Done!',
+      ])),
+      details('It did not work', bullets([
+        '<strong>"Open the Sign Language page first":</strong> you pasted it on the wrong tab.',
+        '<strong>"Wait until the page has signed you in":</strong> wait, or open the game again from the exam page.',
+        '<strong>"Not saved":</strong> read the reason after it. After the closing time no new round can start; otherwise reload and try again.',
+      ])),
+      card('Or sign it yourself', `<p>Spell <strong>I LOVE AI</strong> one letter at a time: I, L, O, V, E, A, I. A hand-tracking model reads your webcam.</p><p>Your marks are your best score × 15. ${GAME_DEADLINE}</p>${HAND_IN}`),
       card('Score higher', bullets(['Use the practice mode for every letter first and copy the shape the game shows.', 'Hold each shape still, palm towards the camera, hand about an arm\'s length from the screen.', 'A, E and O look alike to a camera: check the thumb position carefully.'])),
       details('Camera set-up', CAMERA),
       details('If something goes wrong', TROUBLE),
