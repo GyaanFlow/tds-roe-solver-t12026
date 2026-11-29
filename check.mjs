@@ -750,6 +750,10 @@ async function checkT3Roe() {
     const result = await solver.solve('');
     assert(result.type === 'guide' && result.answer.trim() && result.guide.includes('class="p1"') && !/\b(answer|solution)s?\b/i.test(result.guide.replace(/<style>[\s\S]*?<\/style>|<[^>]+>/g, ' ')), `T3 ROE ${solver.id} must be a guide with clean wording.`);
   }
+  const { AIR_GUITAR_SCRIPT: script } = await importFresh('solvers/T32026/roe/air-guitar-script.js');
+  new Function(`return ${script}`);
+  const guitar = (await roe.solvers[1].solve('')).guide;
+  assert(!script.includes('`') && script.includes('air-guitar/start') && script.includes('outputLatency || context.baseLatency || 0') && guitar.includes('allow pasting') && guitar.includes('__airGuitarRunning'), 'T3 ROE Air Guitar script is missing or broken.');
   const before = Date.parse('2026-11-29T13:00:00+05:30');
   const after = Date.parse('2026-11-29T15:00:00+05:30');
   assert(roe.timeChip(true, before).tone === 'warn' && roe.timeChip(true, after).tone === 'bad' && roe.timeChip(false, before).tone === 'warn' && roe.timeChip(false, after).tone === 'bad', 'T3 ROE time chips are wrong.');

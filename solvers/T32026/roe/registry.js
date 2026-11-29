@@ -1,7 +1,8 @@
-// T3 2026 ROE (Sunday 29 November 2026). Every question is played live and marked on the exam's game servers, and the maze
-// checks that a person is acting, so these are guides only: nothing here plays, records or submits for the student.
+// T3 2026 ROE (Sunday 29 November 2026). Every question is played live and marked on the exam's game servers. The exam rules
+// allow code and automation: Air Guitar has a console script; the other questions are guides.
 // Facts about marks and times come from exam-tds-2026-09-roe.js and the maze's public timetable.
 import { page, card, details, escapeHtml } from '../p1/ui.js';
+import { AIR_GUITAR_SCRIPT } from './air-guitar-script.js';
 
 const pre = (text) => `<pre><code>${escapeHtml(text)}</code></pre>`;
 const list = (items) => `<ol>${items.map((item) => `<li>${item}</li>`).join('')}</ol>`;
@@ -41,7 +42,7 @@ const TOOLBOX = [
   ['Count lines of log.txt that contain a word', "python -c \"w=input('word: ');print(sum(w in line for line in open('log.txt',encoding='utf-8-sig',errors='replace')))\""],
 ];
 
-function build({ id, title, marks, sections, summary }) {
+function build({ id, title, marks, sections, summary, chipText = 'You play it yourself' }) {
   return {
     id,
     title,
@@ -49,8 +50,8 @@ function build({ id, title, marks, sections, summary }) {
       return {
         type: 'guide',
         answer: summary,
-        variant: 'Step-by-step guide (you play it yourself)',
-        guide: page({ title, chips: [{ text: `${marks} marks`, tone: 'ok' }, timeChip(id === 'q-maze-roe'), { text: 'You play it yourself', tone: '' }], sections }),
+        variant: 'Step-by-step guide',
+        guide: page({ title, chips: [{ text: `${marks} marks`, tone: 'ok' }, timeChip(id === 'q-maze-roe'), { text: chipText, tone: '' }], sections }),
         answerDisplay: `### ${title}\n\n${summary}`,
         debug: { question: id },
       };
@@ -93,9 +94,37 @@ export const solvers = [
     id: 'q-air-guitar',
     title: 'Air Guitar',
     marks: 15,
-    summary: 'Strike the air above each lane in time with a 48-second song. Your best round counts.',
+    summary: 'Copy the script from the guide, open the Air Guitar game page, press Ctrl + Shift + J, paste, press Enter and stay on that tab. Then Get my result, Check, Save.',
+    chipText: 'Console script',
     sections: [
-      card('How it works', `<p>Notes slide down four lanes. When a note reaches the line, strike the air above that lane. No webcam? The keyboard also works.</p><p>Your marks are your best score × 15. ${GAME_DEADLINE}</p>${HAND_IN}`, 'accent'),
+      card('Before you start', bullets([
+        'You need a <strong>laptop or computer</strong> with Chrome or Edge. A phone cannot do this.',
+        'Be quick: the game closes at <strong>1:45 PM IST</strong> on 29 November (2:00 PM with a time accommodation).',
+        'The round takes about <strong>1 minute</strong>. The exam rules allow code and automation.',
+      ])),
+      card('Step 1: copy the script', `<p>Press the small <strong>Copy</strong> button above the black box.</p>${pre(AIR_GUITAR_SCRIPT)}`, 'accent'),
+      card('Step 2: run it', list([
+        'Open your <a href="https://exam.sanand.workers.dev/tds-2026-09-roe" target="_blank" rel="noopener noreferrer">ROE exam page</a> and sign in with your IIT Madras account.',
+        'Find <strong>Air Guitar</strong> and press <strong>Open Air Guitar</strong>. A new tab opens.',
+        'Wait until you see the big <strong>Play</strong> button. Click once on an empty part of that page. Do <strong>not</strong> press Play.',
+        'Press <strong>Ctrl + Shift + J</strong> (Mac: <strong>Cmd + Option + J</strong>). A box called the Console opens.',
+        'Click in the Console, paste (<strong>Ctrl + V</strong>) and press <strong>Enter</strong>. If it refuses the paste, type <code>allow pasting</code>, press Enter, then paste again.',
+        'Now <strong>do not switch tabs or minimise the window</strong>. Watch the notes play for about a minute.',
+        'When the score appears, go back to the exam tab.',
+      ])),
+      card('Step 3: save your marks', list([
+        'On the exam page, under Air Guitar, press <strong>Get my result</strong>.',
+        'Press <strong>Check</strong>.',
+        'Press <strong>Save</strong>. Done!',
+      ])),
+      details('It did not work', bullets([
+        '<strong>"Open the Air Guitar page first":</strong> you pasted it on the wrong tab. Use the game tab.',
+        '<strong>"Wait until the page has signed you in":</strong> wait for the Play button. If there is none, open the game again from the exam page.',
+        '<strong>"Start refused":</strong> read the reason shown; after the closing time no new round can start.',
+        '<strong>Nothing happens after the countdown, or a low score:</strong> reload the game page, click on it once, paste again and stay on the tab.',
+        '<strong>"Your round was not saved":</strong> check your internet and run it again. Only your best round counts.',
+      ])),
+      card('Or play it yourself', `<p>Notes slide down four lanes. When a note reaches the line, strike the air above that lane. No webcam? The keyboard also works.</p><p>Your marks are your best score × 15. ${GAME_DEADLINE}</p>${HAND_IN}`),
       card('Score higher', bullets(['Play one round to learn the timing, then a second one seriously.', 'Sit back so all four lanes are reachable; use short, clear strikes.', 'Watch the line, not your hands. If the camera lags, try the keyboard.'])),
       details('Camera set-up', CAMERA),
       details('If something goes wrong', TROUBLE),
