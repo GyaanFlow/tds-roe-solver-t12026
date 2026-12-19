@@ -2,6 +2,7 @@
 // Every function mirrors the exam's own generator step for step, because each call to the seeded random generator
 // changes what the next call returns: the ORDER of the calls below must not be changed.
 import { rng } from './utils.js';
+import { hmacSha1Hex } from './hash.js';
 
 export const VERSION = '';
 export const IDS = {
@@ -132,7 +133,7 @@ export function juiceValues(email, version = VERSION) {
 
 /** Juice Shop's own flag: HMAC-SHA1 of the challenge name with the CTF key (lib/utils.ts ctfFlag), as 40 hex characters. */
 export async function juiceFlag(key, challengeName, subtle = globalThis.crypto?.subtle) {
-  if (!subtle) throw new Error('This browser cannot calculate flags (no Web Crypto). Use a current Chrome, Edge, Firefox or Safari.');
+  if (!subtle) return hmacSha1Hex(key, challengeName);
   const encoder = new TextEncoder();
   const cryptoKey = await subtle.importKey('raw', encoder.encode(key), { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
   const signature = await subtle.sign('HMAC', cryptoKey, encoder.encode(challengeName));

@@ -1,3 +1,5 @@
+import { sha256Hex } from './hash.js';
+
 // "Audit an MCP tool fingerprint": sort every object's keys, keep array order, compact JSON, SHA-256 as 64 hex characters.
 export function canonicalJson(tool) {
   return JSON.stringify(tool, (_key, value) => {
@@ -7,7 +9,7 @@ export function canonicalJson(tool) {
 }
 
 export async function fingerprint(tool, subtle = globalThis.crypto?.subtle) {
-  if (!subtle) throw new Error('This browser cannot calculate fingerprints (no Web Crypto). Use a current Chrome, Edge, Firefox or Safari.');
+  if (!subtle) return sha256Hex(canonicalJson(tool));
   const digest = await subtle.digest('SHA-256', new TextEncoder().encode(canonicalJson(tool)));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }

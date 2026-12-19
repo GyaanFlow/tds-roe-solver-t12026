@@ -891,6 +891,15 @@ async function checkT3Ga7(solvers, metadata) {
   const jv = g.juiceValues(me);
   for (const name of Object.keys(g.JUICE_DESCRIPTIONS)) assert(await g.juiceFlag(jv.key, name) === createHmac('sha1', jv.key).update(name).digest('hex'), 'T3 GA7 Juice Shop flag must be HMAC-SHA1(key, challenge name).');
 
+  // The no-Web-Crypto fallback must equal the real algorithms, including around the padding boundaries and for long keys.
+  const hashes = await importFresh('solvers/T32026/ga7/hash.js');
+  for (const length of [0, 1, 3, 54, 55, 56, 57, 63, 64, 65, 119, 120, 127, 128, 300]) {
+    const text = 'aé€x'.repeat(100).slice(0, length);
+    assert(hashes.sha256Hex(text) === createHash('sha256').update(text).digest('hex'), `T3 GA7 fallback SHA-256 is wrong at length ${length}.`);
+    for (const keyLength of [1, 24, 64, 65, 130]) assert(hashes.hmacSha1Hex('k'.repeat(keyLength), text) === createHmac('sha1', 'k'.repeat(keyLength)).update(text).digest('hex'), `T3 GA7 fallback HMAC-SHA1 is wrong at ${length}/${keyLength}.`);
+  }
+  assert(await g.juiceFlag(jv.key, 'View Basket', null) === createHmac('sha1', jv.key).update('View Basket').digest('hex') && await mc.fingerprint(tool, null) === await mc.fingerprint(tool), 'T3 GA7 must work without Web Crypto.');
+
   // Deploy files really behave: run the generated Worker for every operation and compare with the exam's rule.
   for (const op of Object.keys(g.OPERATIONS)) {
     const worker = new Function(`${df.workerJs({ code: 'TDS-ABCDEF', op }).replace('export default', 'return')}`)();
