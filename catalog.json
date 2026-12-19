@@ -52,6 +52,59 @@
           ]
         },
         {
+          "id": "ga7",
+          "label": "GA 7 (Cloud Deploys & Web Security)",
+          "group": "Weekly Graded Assignments",
+          "description": "Your personal mean diamond price with a debugger unlock guide, ready-to-deploy Cloudflare Worker, Pages and Hugging Face Space files, a Telegram bot guide, calculated Juice Shop flags, JWT triage, CVSS 3.1 score, Git secret review and MCP tool fingerprint.",
+          "solverCount": 11,
+          "questions": [
+            {
+              "id": "q-diamond-price-mean",
+              "title": "Q1: Average diamond price"
+            },
+            {
+              "id": "q-cf-worker-deploy-server",
+              "title": "Q2: Deploy an API on Cloudflare Workers"
+            },
+            {
+              "id": "q-cf-pages-deploy-server",
+              "title": "Q3: Publish a page on Cloudflare Pages"
+            },
+            {
+              "id": "q-hf-spaces-deploy-server",
+              "title": "Q4: Two Spaces on Hugging Face"
+            },
+            {
+              "id": "q-telegram-bot-server",
+              "title": "Q5: Create a Telegram bot"
+            },
+            {
+              "id": "q-juice-shop-flags-server",
+              "title": "Q6: Capture three Juice Shop flags"
+            },
+            {
+              "id": "q-fix-idor-api-server",
+              "title": "Q7: Fix a leaky notes API"
+            },
+            {
+              "id": "q-jwt-triage-server",
+              "title": "Q8: Triage eight JWTs"
+            },
+            {
+              "id": "q-cvss-score-server",
+              "title": "Q9: Score a vulnerability with CVSS 3.1"
+            },
+            {
+              "id": "q-git-secret-review-server",
+              "title": "Q10: Review a credential in Git history"
+            },
+            {
+              "id": "q-mcp-tool-review-server",
+              "title": "Q11: Audit an MCP tool fingerprint"
+            }
+          ]
+        },
+        {
           "id": "ga5",
           "label": "GA 5 (RAG, Embeddings & Safety Router)",
           "group": "Weekly Graded Assignments",

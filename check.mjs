@@ -732,7 +732,7 @@ async function checkGuideCodeBlocks() {
   assert(app.includes("wrapper?.querySelector('code') || wrapper?.querySelector('pre')") && app.includes("replace(/\\u200b/g, '')"), 'Copy must work on refilled boxes and strip zero-width spaces.');
   const ui = await importFresh('solvers/T32026/p1/ui.js');
   assert(ui.oneLine('<p>a\nb</p><pre class="x"><code>l1\r\n\r\nl3</code></pre>') === '<p>a b</p><pre class="x"><code>l1&#10;&#10;l3</code></pre>', 'Guide code blocks must keep their line breaks as entities.');
-  for (const exam of ['roe', 'ga3', 'ga4', 'ga5', 'p1']) {
+  for (const exam of ['roe', 'ga3', 'ga4', 'ga5', 'ga7', 'p1']) {
     const registry = await importFresh(`solvers/T32026/${exam}/registry.js`);
     for (const solver of registry.solvers) {
       const html = (await solver.solve('student.one@ds.study.iitm.ac.in')).guide || '';
@@ -844,6 +844,117 @@ async function checkT3Ga5Direct(solvers, api, tools, seedrandom) {
   assert(await refused(helper.run({ document: { getElementById: () => null }, location: { hostname: 'evil.example' }, localStorage: { getItem: () => JSON.stringify({ email: me, quizSign: 's' }) } }), /exam\.sanand\.workers\.dev/), 'T3 GA5 the helper must refuse to run anywhere but the exam site.');
   const source = fs.readFileSync(path.join(rootDir, 'solvers/T32026/ga5/exam-page.js'), 'utf8');
   assert(!/backendVerify|\.click\(|check-answer|\/submit/.test(source), 'T3 GA5 the helper must never press Check or Save.');
+}
+
+async function checkT3Ga7(solvers, metadata) {
+  const official = fs.readFileSync(path.join(rootDir, 'solvers/T32026/ga7/exam-source.js'), 'utf8');
+  const officialIds = [...official.matchAll(/^\s+let [a-z] = "(q-[a-z0-9-]+)"/gm)].map((m) => m[1]);
+  assert(solvers.length === 11 && metadata.questionCount === 11 && metadata.exam === 'ga7' && metadata.term === 'T32026', 'T3 GA7 must register its eleven official questions.');
+  assert(JSON.stringify(solvers.map((s) => s.id)) === JSON.stringify(officialIds), `T3 GA7 ids/order differ from the official bundle: ${officialIds.join(', ')}`);
+  const { default: seedrandom } = await import('seedrandom');
+  (await import(pathToFileURL(path.join(rootDir, 'solvers/T32026/ga1/utils.js')).href)).setSeedrandom(seedrandom);
+  const g = await importFresh('solvers/T32026/ga7/generators.js');
+  const cv = await importFresh('solvers/T32026/ga7/cvss.js');
+  const jw = await importFresh('solvers/T32026/ga7/jwt.js');
+  const mc = await importFresh('solvers/T32026/ga7/mcp.js');
+  const df = await importFresh('solvers/T32026/ga7/deploy-files.js');
+  const me = 'student.one@ds.study.iitm.ac.in';
+
+  // Values copied from the real exam page for this email (the page was run in Node and compared for 140 emails).
+  const pinned = { diamond: g.diamondValues(me), worker: g.workerValues(me), pages: g.pagesValues(me), hf: g.hfValues(me), telegram: g.telegramValues(me), juice: g.juiceValues(me), jwt: g.jwtValues(me).kinds.join(' '), cvss: g.cvssValues(me).vector, git: g.gitValues(me).hash, mcp: g.mcpValues(me).changedName };
+  assert(JSON.stringify(pinned) === JSON.stringify({ diamond: { cut: 'Very Good', color: 'E' }, worker: { word: 'sequoia-jr6h', code: 'TDS-0C79AE', op: 'count_even' }, pages: { word: 'nebula-2i5z', code: 'TDSP-AC47FF' }, hf: { word: 'lotus-mu02', code: 'TDSH-C305BB', op: 'range' }, telegram: { tag: '2278_a0nx1t', example: 'tds_2278_a0nx1t_bot' }, juice: { key: 'tds-e419ee49554d8c8fe464cf0f', challenges: ['Error Handling', 'View Basket', 'Database Schema'] }, jwt: 'alg_none not_yet_valid valid missing_exp bad_signature wrong_issuer valid expired', cvss: 'CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:C/C:H/I:N/A:N', git: '13225609027c4dff42dd56d9a6cb5b2e7101cace', mcp: 'lookup_cedar_shipments' }), 'T3 GA7 per-student values no longer match the real exam page.');
+  assert(JSON.stringify(g.workerValues(`  ${me.toUpperCase()} `)) === JSON.stringify(g.workerValues(me)) && JSON.stringify(g.workerValues(me)) !== JSON.stringify(g.workerValues('someone.else@ds.study.iitm.ac.in')), 'T3 GA7 values must depend only on the lower-cased, trimmed email.');
+
+  // CVSS 3.1 against published examples and rounding rules.
+  const known = { 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H': [9.8, 'Critical'], 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H': [10, 'Critical'], 'CVSS:3.1/AV:L/AC:H/PR:H/UI:R/S:U/C:L/I:N/A:N': [1.8, 'Low'], 'CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N': [6.5, 'Medium'], 'CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:C/C:H/I:N/A:N': [6.5, 'Medium'], 'CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N': [6.1, 'Medium'], 'CVSS:3.1/AV:P/AC:H/PR:H/UI:R/S:U/C:N/I:N/A:N': [0, 'None'] };
+  for (const [vector, [score, rating]] of Object.entries(known)) {
+    const result = cv.cvssAnswer(vector);
+    assert(result.score === score && result.rating === rating && result.text === `${vector} ${score.toFixed(1)} ${rating}`, `T3 GA7 CVSS ${vector} should be ${score} ${rating}.`);
+  }
+  assert(cv.roundUp(4.0000001) === 4 && cv.roundUp(4.00002) === 4.1 && cv.roundUp(4) === 4 && cv.roundUp(4.02) === 4.1 && throwsSync(() => cv.parseVector('CVSS:3.0/AV:N')) && throwsSync(() => cv.parseVector('CVSS:3.1/AV:X/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H')), 'T3 GA7 CVSS rounding or parsing is wrong.');
+
+  // JWT: tokens rebuilt from the seed are judged by a real verifier and must give the planned reasons.
+  for (let i = 0; i < 40; i += 1) {
+    const email = `${22 + (i % 4)}f${5000000 + i * 7919}@ds.study.iitm.ac.in`;
+    const v = g.jwtValues(email);
+    const tokens = await jw.buildTokens(v);
+    const got = [];
+    for (const token of tokens) got.push(await jw.classifyToken(token, { secret: v.secret, aud: v.aud, iss: v.iss }));
+    assert(got.join() === v.kinds.join() && v.kinds.includes('valid') && v.kinds.length === 8, 'T3 GA7 JWT reasons must match what a verifier says about the tokens.');
+  }
+  assert(jw.findTokens('x login.otter.example eyJhbGciOiJub25lIn0.eyJhIjoxfQ. and eyJhbGciOiJIUzI1NiJ9.eyJhIjoxfQ.abcDEF-_').length === 2, 'T3 GA7 token finder is wrong.');
+
+  // MCP fingerprints and Juice Shop flags use the standard algorithms.
+  const { createHash, createHmac } = await import('node:crypto');
+  const tool = { name: 'b', inputSchema: { z: 1, a: [{ y: 2, x: 1 }] }, a: 'é' };
+  assert(mc.canonicalJson(tool) === '{"a":"é","inputSchema":{"a":[{"x":1,"y":2}],"z":1},"name":"b"}' && await mc.fingerprint(tool) === createHash('sha256').update(mc.canonicalJson(tool)).digest('hex'), 'T3 GA7 MCP fingerprint is wrong.');
+  const jv = g.juiceValues(me);
+  for (const name of Object.keys(g.JUICE_DESCRIPTIONS)) assert(await g.juiceFlag(jv.key, name) === createHmac('sha1', jv.key).update(name).digest('hex'), 'T3 GA7 Juice Shop flag must be HMAC-SHA1(key, challenge name).');
+
+  // Deploy files really behave: run the generated Worker for every operation and compare with the exam's rule.
+  for (const op of Object.keys(g.OPERATIONS)) {
+    const worker = new Function(`${df.workerJs({ code: 'TDS-ABCDEF', op }).replace('export default', 'return')}`)();
+    for (let i = 0; i < 30; i += 1) {
+      const nums = Array.from({ length: 2 + (i % 6) }, (_, k) => ((i * 7 + k * 13) % 41) - 12 + (i % 3 === 0 ? 0.5 : 0));
+      const response = await worker.fetch(new Request(`https://x-abcd-api.example.workers.dev/?nums=${nums.join(',')}`));
+      const body = await response.json();
+      assert(response.status === 200 && response.headers.get('access-control-allow-origin') === '*' && body.code === 'TDS-ABCDEF' && body[op] === g.operate(op, nums) && Number.isInteger(body[op]), `T3 GA7 Worker ${op} gives the wrong number for ${nums}.`);
+    }
+    const root = await worker.fetch(new Request('https://x-abcd-api.example.workers.dev/'));
+    assert(root.status === 200 && (await root.json()).code === 'TDS-ABCDEF' && (await worker.fetch(new Request('https://x.example/', { method: 'OPTIONS' }))).status === 204, 'T3 GA7 Worker must answer / and CORS preflight.');
+    assert(df.hfAppPy({ code: 'TDSH-ABCDEF', op }).includes(df.PY_EXPRESSIONS[op]) && df.hfAppPy({ code: 'TDSH-ABCDEF', op }).includes('api_name="calc"'), 'T3 GA7 Hugging Face app is wrong.');
+  }
+  for (const html of [df.pagesHtml({ code: 'TDSP-ABCDEF' }), df.hfStaticHtml({ code: 'TDSH-ABCDEF' })]) assert((html.match(/<meta name="tds-code" content="TDS[PH]-ABCDEF">/g) || []).length === 1 && !/<!--/.test(html), 'T3 GA7 page must hold exactly one code tag.');
+  assert(throwsSync(() => df.workerJs({ code: 'x"; evil()', op: 'sum' })) && throwsSync(() => df.workerJs({ code: 'TDS-ABCDEF', op: 'nope' })) && throwsSync(() => df.workerName('Bad Word')), 'T3 GA7 deploy builders must reject unsafe values.');
+  const tg = await importFresh('solvers/T32026/ga7/q05-telegram-bot.js');
+  for (let i = 0; i < 200; i += 1) { const t = g.telegramValues(`${22 + (i % 4)}f${6000000 + i * 7919}@ds.study.iitm.ac.in`); assert(tg.validBotUsername(t.example, t.tag), `T3 GA7 bot username ${t.example} must be valid.`); }
+  assert(df.workerName(g.workerValues(me).word).includes(g.workerValues(me).word), 'T3 GA7 Worker name must hold the word.');
+
+  // Diamonds: the same CSV reading as the exam, offline.
+  const csv = 'carat,cut,color,clarity,depth,table,price,x,y,z\n0.23,Ideal,E,SI2,61.5,55,326,3.95,3.98,2.43\n0.21,"Very Good","E",SI1,59.8,61,100,3.89,3.84,2.31\n0.29,Very Good,E,VS2,62.4,58,201,4.2,4.23,2.63\n0.31,Good,J,SI2,63.3,58,335,4.34,4.35,2.75\n';
+  assert(g.diamondMean(csv, 'Very Good', 'E') === 150 && g.diamondMean(csv, 'Ideal', 'E') === 326 && throwsSync(() => g.diamondMean(csv, 'Fair', 'D')) && throwsSync(() => g.diamondMean('a,b\n1,2', 'Fair', 'D')), 'T3 GA7 diamond mean is wrong.');
+  const diamond = await importFresh('solvers/T32026/ga7/q01-diamond-price.js');
+  const realFetch = globalThis.fetch;
+  try {
+    const { cut, color } = g.diamondValues(me);
+    const body = `cut,color,price\n${cut},${color},100\n${cut},${color},201\nOther,Z,9\n`;
+    globalThis.fetch = async () => ({ ok: true, status: 200, text: async () => body });
+    const ok = await diamond.solve(me);
+    assert(ok.type === 'solved' && ok.answer === '150' && ok.guide.includes('conditional breakpoint'), 'T3 GA7 diamond must compute the mean from the dataset.');
+    globalThis.fetch = async () => { throw new TypeError('Failed to fetch'); };
+    const offline = await diamond.solve(me);
+    assert(offline.type === 'guide' && offline.answer.trim() && offline.guide.includes('Math.floor(total / count)'), 'T3 GA7 diamond must fall back to a console script when the download fails.');
+    globalThis.fetch = async () => ({ ok: false, status: 503, text: async () => '' });
+    assert((await diamond.solve(me)).type === 'guide', 'T3 GA7 diamond must survive an HTTP error.');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+
+  // Every solver: safe for odd emails, clean wording, one contiguous guide, Copy-button friendly code blocks.
+  globalThis.fetch = async () => ({ ok: true, status: 200, text: async () => `cut,color,price\n${g.diamondValues(me).cut},${g.diamondValues(me).color},500\n` });
+  try {
+    for (const solver of solvers) {
+      for (const bad of ['', '   ', 'not-an-email', '<b>x</b>@a.bc']) assert((await solver.solve(bad)).type === 'error', `T3 GA7 ${solver.id} must reject "${bad}".`);
+      for (const email of [me, '  STUDENT.ONE@DS.STUDY.IITM.AC.IN  ', '24f2003412@ds.study.iitm.ac.in', 'a.b+c@ds.study.iitm.ac.in']) {
+        const result = await solver.solve(email);
+        const visible = result.guide.replace(/<style>[\s\S]*?<\/style>|<[^>]+>/g, ' ');
+        assert(['solved', 'guide'].includes(result.type) && result.answer.trim() && result.answerDisplay && result.guide.includes('class="p1"'), `T3 GA7 ${solver.id} returned an unusable result.`);
+        assert(!/\b(answer|solution)s?\b/i.test(visible), `T3 GA7 ${solver.id} guide uses a banned word.`);
+        assert(!/[\r\n]/.test(result.guide.slice(result.guide.lastIndexOf('</style>') + 8)), `T3 GA7 ${solver.id} guide has a newline after its style block.`);
+        assert(!/<script|onclick=|javascript:/i.test(result.guide) && (result.guide.match(/<pre/g) || []).length === (result.guide.match(/<pre><code>/g) || []).length, `T3 GA7 ${solver.id} guide has unsafe or malformed markup.`);
+      }
+    }
+    const computed = new Set(['q-diamond-price-mean', 'q-juice-shop-flags-server', 'q-jwt-triage-server', 'q-cvss-score-server', 'q-git-secret-review-server', 'q-mcp-tool-review-server']);
+    for (const solver of solvers) assert((await solver.solve(me)).type === (computed.has(solver.id) ? 'solved' : 'guide'), `T3 GA7 ${solver.id} has the wrong result type.`);
+    const jwtAnswer = (await solvers[7].solve(me)).answer;
+    const gitAnswer = (await solvers[9].solve(me)).answer;
+    const mcpAnswer = (await solvers[10].solve(me)).answer;
+    assert(jwtAnswer === pinned.jwt && gitAnswer === `${pinned.git} api_token revoke` && mcpAnswer.startsWith('lookup_cedar_shipments billing_email ') && /^[0-9a-f]{64}$/.test(mcpAnswer.split(' ')[2]) && (await solvers[8].solve(me)).answer === `${pinned.cvss} 6.5 Medium` && (await solvers[5].solve(me)).answer.split('\n').length === 3, 'T3 GA7 computed results changed.');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  const ui = fs.readFileSync(path.join(rootDir, 'app.js'), 'utf8');
+  assert(ui.includes("value: 'ga7', label: 'GA 7 (Cloud Deploys & Web Security)'") && !/requiresSessionToken[\s\S]{0,120}ga7/.test(ui), 'T3 GA7 must be listed and must not ask for an AI Pipe token.');
 }
 
 async function checkT3Ga5(solvers, metadata) {
@@ -2794,6 +2905,8 @@ async function main() {
   await checkT3Ga4(t3Ga4Registry.solvers, t3Ga4Registry.metadata);
   const t3Ga5Registry = await importFresh('solvers/T32026/ga5/registry.js');
   await checkT3Ga5(t3Ga5Registry.solvers, t3Ga5Registry.metadata);
+  const t3Ga7Registry = await importFresh('solvers/T32026/ga7/registry.js');
+  await checkT3Ga7(t3Ga7Registry.solvers, t3Ga7Registry.metadata);
 
   await checkServerRoutes();
 
