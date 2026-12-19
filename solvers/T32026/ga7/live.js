@@ -19,7 +19,13 @@ export const CHECKS = {
   q11: (hub, local) => text(hub.answer) === text(local.answer),
 };
 
-const CHIP = '<span class="p1-chip ok">Confirmed by the live API</span>';
+const CHIP = '<span class="p1-chip ok">Live from API</span>';
+const BUILT_IN = '<span class="p1-chip warn">Built-in copy</span>';
+const mark = (local, chip, hub, extra = {}) => {
+  const guide = typeof local.guide === 'string' ? local.guide.replace('</h2>', `</h2>${chip}`) : local.guide;
+  const answerDisplay = local.answerDisplay === local.guide ? guide : local.answerDisplay;
+  return { ...local, guide, answerDisplay, debug: { ...local.debug, hub, ...extra } };
+};
 
 export function withHub(module, question) {
   const check = CHECKS[question];
@@ -31,7 +37,7 @@ export function withHub(module, question) {
       wakeHub();
       let hub = null;
       try { hub = await hubAnswers(email, question); } catch { hub = null; }
-      if (!hub) return { ...local, debug: { ...local.debug, hub: 'unavailable' } };
+      if (!hub) return mark({ ...local, variant: `${local.variant} (built-in copy)` }, BUILT_IN, 'unavailable');
       // Q1 needs a 3 MB download in the browser; when that failed, the hub's precomputed number is the result.
       if (question === 'q1' && local.type === 'guide' && /^\d{1,9}$/.test(text(hub.answer))) {
         const answer = text(hub.answer);
@@ -45,12 +51,9 @@ export function withHub(module, question) {
       try { agrees = Boolean(check(hub, local)); } catch { agrees = false; }
       if (!agrees) {
         const warning = `The live API replied differently for ${question}; the browser's own calculation is shown.`;
-        return { ...local, debug: { ...local.debug, hub: 'mismatch', hubOrigin: hub.origin, warnings: [...(local.debug?.warnings || []), warning] } };
+        return mark({ ...local, variant: `${local.variant} (built-in copy)` }, BUILT_IN, 'mismatch', { hubOrigin: hub.origin, warnings: [...(local.debug?.warnings || []), warning] });
       }
-      const guide = typeof local.guide === 'string' ? local.guide.replace('</h2>', `</h2>${CHIP}`) : local.guide;
-      const variant = `${local.variant} (confirmed by the live API)`;
-      const answerDisplay = local.answerDisplay === local.guide ? guide : local.answerDisplay;
-      return { ...local, variant, guide, answerDisplay, debug: { ...local.debug, hub: 'match', hubOrigin: hub.origin } };
+      return mark({ ...local, variant: `${local.variant} (live from API)` }, CHIP, 'match', { hubOrigin: hub.origin });
     },
   };
 }

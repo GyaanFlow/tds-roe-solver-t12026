@@ -1006,7 +1006,7 @@ async function checkT3Ga7(solvers, metadata) {
           globalThis.fetch = async (url, init) => (String(url).includes('/t3ga7/') ? { ok: true, status: 200, json: async () => (String(url).endsWith('/health') ? { status: 'ok', service: 't3ga7' } : replyFor(i, tamper)) } : savedFetch(url, init));
           const out = await registry.solvers[i].solve(me);
           assert(out.type === baseline[i].type && out.answer === baseline[i].answer, `T3 GA7 ${questionKeys[i]}: the live API must never change the result.`);
-          assert(tamper ? out.debug.hub === 'mismatch' && !String(out.guide).includes('Confirmed by the live API') : out.debug.hub === 'match' && String(out.guide).includes('Confirmed by the live API'), `T3 GA7 ${questionKeys[i]}: wrong live-API status (tamper=${tamper}).`);
+          assert(tamper ? out.debug.hub === 'mismatch' && !String(out.guide).includes('Live from API') && String(out.guide).includes('Built-in copy') : out.debug.hub === 'match' && String(out.guide).includes('Live from API'), `T3 GA7 ${questionKeys[i]}: wrong live-API status (tamper=${tamper}).`);
         }
       }
       hubClient.resetHub();
