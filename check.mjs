@@ -913,6 +913,29 @@ async function checkT3Ga7(solvers, metadata) {
     assert(root.status === 200 && (await root.json()).code === 'TDS-ABCDEF' && (await worker.fetch(new Request('https://x.example/', { method: 'OPTIONS' }))).status === 204, 'T3 GA7 Worker must answer / and CORS preflight.');
     assert(df.hfAppPy({ code: 'TDSH-ABCDEF', op }).includes(df.PY_EXPRESSIONS[op]) && df.hfAppPy({ code: 'TDSH-ABCDEF', op }).includes('api_name="calc"'), 'T3 GA7 Hugging Face app is wrong.');
   }
+  // Q7: the fixed notes Worker must follow every rule of the exam table and never fetch for a rejected request.
+  const notesApi = await importFresh('solvers/T32026/ga7/notes-api.js');
+  for (let i = 0; i < 25; i += 1) {
+    const values = g.idorValues(`${22 + (i % 4)}f${8000000 + i * 7919}@ds.study.iitm.ac.in`);
+    const outbound = [];
+    const worker = new Function('fetch', notesApi.notesWorkerJs(values).replace('export default', 'return'))(async (url, options) => { outbound.push([String(url), options]); return new Response('ok'); });
+    const [A, B] = values.users;
+    const call = async (p, headers = {}) => { const r = await worker.fetch(new Request(`https://x-notes.example.workers.dev${p}`, { headers })); return { s: r.status, t: await r.text() }; };
+    const bearer = (t) => ({ Authorization: `Bearer ${t}` });
+    for (const n of A.notes) { const r = await call(`/notes/${n.id}`, bearer(A.token)); assert(r.s === 200 && JSON.parse(r.t).owner === A.name && JSON.parse(r.t).id === n.id && JSON.parse(r.t).text === n.text, 'T3 GA7 Q7 owner must read own notes.'); }
+    const other = await call(`/notes/${B.notes[0].id}`, bearer(A.token));
+    const missing = await call('/notes/123456', bearer(A.token));
+    assert(other.s === 404 && missing.s === 404 && other.t === missing.t && !other.t.includes('NOTE-'), 'T3 GA7 Q7 not-yours and missing must give identical 404s.');
+    for (const headers of [{}, bearer('nope'), { Authorization: `Basic ${A.token}` }, { Authorization: A.token }, { Authorization: 'Bearer ' }, bearer('__proto__'), bearer('constructor'), bearer('toString')]) { const r = await call(`/notes/${A.notes[0].id}`, headers); assert(r.s === 401 && !r.t.includes('NOTE-'), 'T3 GA7 Q7 bad authentication must be a bare 401.'); }
+    for (const id of ['abc', '1e3', '-1', '12.5', '%00', '__proto__', 'constructor', '99999999999999999999', '']) { const r = await call(`/notes/${id}`, bearer(A.token)); assert([400, 404].includes(r.s) && !r.t.includes('NOTE-'), `T3 GA7 Q7 odd id "${id}" must be 400 or 404.`); }
+    const before = outbound.length;
+    for (const u of ['http://169.254.169.254/', 'https://example.com.evil.test/', 'https://example.com@evil.test/', 'http://example.com/', 'not a url', '', 'https://example.com:8443/']) assert([400, 403].includes((await call(`/preview?url=${encodeURIComponent(u)}`, bearer(A.token))).s), `T3 GA7 Q7 preview must refuse ${u}.`);
+    assert([400, 403].includes((await call('/preview', bearer(A.token))).s) && [400, 403].includes((await call('/preview?url=https%3A%2F%2Fexample.com%2F&url=http%3A%2F%2F169.254.169.254%2F', bearer(A.token))).s) && (await call('/preview?url=https%3A%2F%2Fexample.com%2F')).s === 401 && (await call('/preview?url=https%3A%2F%2Fexample.com%2F', bearer('nope'))).s === 401 && outbound.length === before, 'T3 GA7 Q7 preview must reject before any fetch.');
+    const ok = await call('/preview?url=https%3A%2F%2Fexample.com%2F', bearer(B.token));
+    assert(ok.s === 200 && JSON.parse(ok.t).status === 200 && outbound.length === before + 1 && outbound[before][0] === 'https://example.com/' && outbound[before][1].redirect === 'error', 'T3 GA7 Q7 preview must fetch only the fixed URL with redirects off.');
+  }
+  assert(notesApi.notesWranglerJson('willow-hgxl') === '{ "name": "willow-hgxl-notes", "main": "worker.js", "compatibility_date": "2026-12-01" }', 'T3 GA7 Q7 wrangler config is wrong.');
+
   for (const html of [df.pagesHtml({ code: 'TDSP-ABCDEF' }), df.hfStaticHtml({ code: 'TDSH-ABCDEF' })]) assert((html.match(/<meta name="tds-code" content="TDS[PH]-ABCDEF">/g) || []).length === 1 && !/<!--/.test(html), 'T3 GA7 page must hold exactly one code tag.');
   assert(throwsSync(() => df.workerJs({ code: 'x"; evil()', op: 'sum' })) && throwsSync(() => df.workerJs({ code: 'TDS-ABCDEF', op: 'nope' })) && throwsSync(() => df.workerName('Bad Word')), 'T3 GA7 deploy builders must reject unsafe values.');
   const tg = await importFresh('solvers/T32026/ga7/q05-telegram-bot.js');
