@@ -979,6 +979,47 @@ async function checkT3Ga7(solvers, metadata) {
     Object.assign(hubClient.hooks, savedHooks);
     globalThis.__TDS_NO_HUB__ = true;
   }
+  // Every question: confirmed by a matching hub reply, kept unchanged on a disagreeing / missing hub.
+  {
+    const liveMod = await import(pathToFileURL(path.join(rootDir, 'solvers/T32026/ga7/live.js')).href);
+    const registry = await importFresh('solvers/T32026/ga7/registry.js');
+    const questionKeys = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10', 'q11'];
+    globalThis.__TDS_NO_HUB__ = true;
+    const baseline = [];
+    for (const solver of registry.solvers) baseline.push(await solver.solve(me));
+    globalThis.__TDS_NO_HUB__ = false;
+    const savedHub = { ...hubClient.hooks };
+    const savedFetch = globalThis.fetch;
+    hubClient.hooks.budgetMs = 400; hubClient.hooks.probeMs = 300; hubClient.hooks.cooldownMs = 0;
+    const replyFor = (i, tamper) => {
+      const d = baseline[i].debug || {};
+      const answer = baseline[i].answer;
+      const base = { q1: { answer }, q2: { word: d.word, code: d.code, op: d.op }, q3: { word: d.word, code: d.code }, q4: { word: d.word, code: d.code, op: d.op }, q5: { tag: d.tag, example: d.username }, q6: { answer }, q8: { answer }, q9: { answer }, q10: { answer }, q11: { answer } }[questionKeys[i]];
+      if (!base) return null;
+      return tamper ? Object.fromEntries(Object.entries(base).map(([k, v]) => [k, `${v}x`])) : base;
+    };
+    try {
+      for (const tamper of [false, true]) {
+        for (let i = 0; i < registry.solvers.length; i += 1) {
+          if (questionKeys[i] === 'q7') continue;
+          liveMod.CHECKS && hubClient.resetHub();
+          globalThis.fetch = async (url, init) => (String(url).includes('/t3ga7/') ? { ok: true, status: 200, json: async () => (String(url).endsWith('/health') ? { status: 'ok', service: 't3ga7' } : replyFor(i, tamper)) } : savedFetch(url, init));
+          const out = await registry.solvers[i].solve(me);
+          assert(out.type === baseline[i].type && out.answer === baseline[i].answer, `T3 GA7 ${questionKeys[i]}: the live API must never change the result.`);
+          assert(tamper ? out.debug.hub === 'mismatch' && !String(out.guide).includes('Confirmed by the live API') : out.debug.hub === 'match' && String(out.guide).includes('Confirmed by the live API'), `T3 GA7 ${questionKeys[i]}: wrong live-API status (tamper=${tamper}).`);
+        }
+      }
+      hubClient.resetHub();
+      globalThis.fetch = async (url, init) => { if (String(url).includes('/t3ga7/')) throw new TypeError('offline'); return savedFetch(url, init); };
+      for (let i = 0; i < registry.solvers.length; i += 1) {
+        if (questionKeys[i] === 'q7') continue;
+        const out = await registry.solvers[i].solve(me);
+        assert(out.type === baseline[i].type && out.answer === baseline[i].answer && out.debug.hub === 'unavailable', `T3 GA7 ${questionKeys[i]} must work with the hub offline.`);
+      }
+    } finally {
+      globalThis.fetch = savedFetch; Object.assign(hubClient.hooks, savedHub); globalThis.__TDS_NO_HUB__ = true; hubClient.resetHub();
+    }
+  }
   assert(notesApi.notesWranglerJson('willow-hgxl') === '{ "name": "willow-hgxl-notes", "main": "worker.js", "compatibility_date": "2026-12-01" }', 'T3 GA7 Q7 wrangler config is wrong.');
 
   for (const html of [df.pagesHtml({ code: 'TDSP-ABCDEF' }), df.hfStaticHtml({ code: 'TDSH-ABCDEF' })]) assert((html.match(/<meta name="tds-code" content="TDS[PH]-ABCDEF">/g) || []).length === 1 && !/<!--/.test(html), 'T3 GA7 page must hold exactly one code tag.');

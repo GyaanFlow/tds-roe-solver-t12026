@@ -55,13 +55,30 @@ export async function pickOrigin(fetchImpl = globalThis.fetch) {
  * One hub question (for example "q7") as JSON, or null when the hub is asleep, offline, slow, or answers with something that
  * is not an object. The whole attempt is limited to `hooks.budgetMs`.
  */
+// One health check is shared by all eleven questions: a healthy origin is remembered for five minutes, and after a failed
+// check the hub is skipped for a short cooldown, so a sleeping server costs the page one wait, not eleven.
+let remembered = { origin: null, at: 0, pending: null, downUntil: 0 };
+export const resetHub = () => { remembered = { origin: null, at: 0, pending: null, downUntil: 0 }; };
+
+async function currentOrigin(fetchImpl) {
+  const now = Date.now();
+  if (remembered.origin && now - remembered.at < 300000) return remembered.origin;
+  if (now < remembered.downUntil) return null;
+  remembered.pending ??= pickOrigin(fetchImpl).then((origin) => {
+    if (origin) remembered = { origin, at: Date.now(), pending: null, downUntil: 0 };
+    else remembered = { origin: null, at: 0, pending: null, downUntil: Date.now() + (hooks.cooldownMs ?? 30000) };
+    return origin;
+  });
+  return remembered.pending;
+}
+
 export async function hubAnswers(email, question, fetchImpl = globalThis.fetch) {
   if (globalThis.__TDS_NO_HUB__) return null; // set by the test suite so tests never use the network
   const attempt = (async () => {
-    const origin = await pickOrigin(fetchImpl);
+    const origin = await currentOrigin(fetchImpl);
     if (!origin) return null;
     const response = await fetchImpl(origin + t3ga7Path(email, `/answers/${question}`), { cache: 'no-store', signal: withTimeout(hooks.budgetMs) });
-    if (!response?.ok) return null;
+    if (!response?.ok) { remembered.origin = null; return null; }
     const body = await response.json();
     return body && typeof body === 'object' && !Array.isArray(body) ? { ...body, origin } : null;
   })().catch(() => null);
