@@ -5,6 +5,9 @@ import vm from 'node:vm';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import seedrandom from 'seedrandom';
+
+// The tests must never reach the real GA7 helper server (the Q7 solver would otherwise call it).
+globalThis.__TDS_NO_HUB__ = true;
 import { withTimeout } from './solvers/shared/with-timeout.js';
 
 const rootDir = process.cwd();
@@ -933,6 +936,48 @@ async function checkT3Ga7(solvers, metadata) {
     assert([400, 403].includes((await call('/preview', bearer(A.token))).s) && [400, 403].includes((await call('/preview?url=https%3A%2F%2Fexample.com%2F&url=http%3A%2F%2F169.254.169.254%2F', bearer(A.token))).s) && (await call('/preview?url=https%3A%2F%2Fexample.com%2F')).s === 401 && (await call('/preview?url=https%3A%2F%2Fexample.com%2F', bearer('nope'))).s === 401 && outbound.length === before, 'T3 GA7 Q7 preview must reject before any fetch.');
     const ok = await call('/preview?url=https%3A%2F%2Fexample.com%2F', bearer(B.token));
     assert(ok.s === 200 && JSON.parse(ok.t).status === 200 && outbound.length === before + 1 && outbound[before][0] === 'https://example.com/' && outbound[before][1].redirect === 'error', 'T3 GA7 Q7 preview must fetch only the fixed URL with redirects off.');
+  }
+  // Q7 live-API layer: the hub is used only when it is healthy, for this student, and its Worker keeps the rules.
+  const hubClient = await import(pathToFileURL(path.join(rootDir, 'solvers/T32026/ga7/api-client.js')).href);
+  const q7 = await importFresh('solvers/T32026/ga7/q07-leaky-notes-api.js');
+  const q7Values = g.idorValues(me);
+  const hubReply = (overrides = {}) => ({ question: 'q7', id: 'q-fix-idor-api-server', word: q7Values.word, worker_name: `${q7Values.word}-notes`, worker_js: notesApi.notesWorkerJs(q7Values), wrangler_jsonc: notesApi.notesWranglerJson(q7Values.word), ...overrides });
+  const hubFetch = ({ renderOk = true, mirrorOk = false, reply = hubReply(), calls = [] } = {}) => async (url) => {
+    calls.push(String(url));
+    const render = String(url).startsWith('https://tds-roe-solver-api-t12026.onrender.com');
+    const up = render ? renderOk : mirrorOk;
+    const respond = (ok, body) => ({ ok, status: ok ? 200 : 404, json: async () => body });
+    if (!up) return respond(false, { detail: 'Not Found' });
+    return String(url).endsWith('/health') ? respond(true, { status: 'ok', service: 't3ga7' }) : respond(true, reply);
+  };
+  const realFetchHub = globalThis.fetch;
+  const savedHooks = { ...hubClient.hooks };
+  globalThis.__TDS_NO_HUB__ = false;
+  try {
+    hubClient.hooks.budgetMs = 300; hubClient.hooks.probeMs = 200;
+    const calls = [];
+    globalThis.fetch = hubFetch({ calls });
+    const live = await q7.solve(me);
+    assert(live.debug.source.startsWith('hub https://tds-roe-solver-api-t12026.onrender.com') && live.guide.includes('Code from the live helper server') && live.guide.includes('NOTE-') && calls.some((c) => c.endsWith('/health')) && calls.some((c) => c.includes('/answers/q7')), 'T3 GA7 Q7 must use the live hub when it is healthy.');
+    for (const bad of [{ renderOk: false }, { reply: hubReply({ word: 'someone-else' }) }, { reply: hubReply({ worker_js: notesApi.notesWorkerJs(q7Values).replace('redirect: "error"', 'redirect: "follow"') }) }, { reply: hubReply({ worker_js: `${notesApi.notesWorkerJs(q7Values)}\neval("1")` }) }, { reply: hubReply({ wrangler_jsonc: 'not json' }) }, { reply: [] }, { reply: hubReply({ worker_js: 'x' }) }]) {
+      globalThis.fetch = hubFetch(bad);
+      const result = await q7.solve(me);
+      assert(result.type === 'guide' && result.debug.source === 'built-in copy' && result.guide.includes('Built-in code') && result.guide.includes(q7Values.users[0].token), 'T3 GA7 Q7 must fall back to the built-in Worker when the hub is down or its reply is not trusted.');
+    }
+    globalThis.fetch = hubFetch({ renderOk: false, mirrorOk: true });
+    assert((await hubClient.pickOrigin()) === 'https://23f1000805-tds-roe-solver-api-t12026.hf.space', 'T3 GA7 must fall back to the mirror when it is the healthy one.');
+    globalThis.fetch = hubFetch({ renderOk: false, mirrorOk: false });
+    assert((await hubClient.pickOrigin()) === null && (await hubClient.hubAnswers(me, 'q7')) === null, 'T3 GA7 must report no hub when every origin is down.');
+    globalThis.fetch = () => new Promise(() => {});
+    const started = Date.now();
+    const hung = await q7.solve(me);
+    assert(hung.type === 'guide' && hung.debug.source === 'built-in copy' && Date.now() - started < 3000, 'T3 GA7 Q7 must never hang on a stuck hub.');
+    globalThis.fetch = async () => { throw new TypeError('Failed to fetch'); };
+    assert((await q7.solve(me)).type === 'guide' && throwsSync(() => hubClient.t3ga7Path('nope')) && hubClient.t3ga7Path('  A.B+c@X.Y ') === '/t3ga7/a.b%2Bc%40x.y', 'T3 GA7 Q7 must survive an offline browser and encode the email like the exam.');
+  } finally {
+    globalThis.fetch = realFetchHub;
+    Object.assign(hubClient.hooks, savedHooks);
+    globalThis.__TDS_NO_HUB__ = true;
   }
   assert(notesApi.notesWranglerJson('willow-hgxl') === '{ "name": "willow-hgxl-notes", "main": "worker.js", "compatibility_date": "2026-12-01" }', 'T3 GA7 Q7 wrangler config is wrong.');
 

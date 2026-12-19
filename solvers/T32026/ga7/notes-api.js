@@ -3,6 +3,25 @@
 export const PREVIEW_URL = 'https://example.com/';
 export const HUB_ORIGIN = 'https://tds-roe-solver-api-t12026.onrender.com';
 
+/**
+ * Accepts the hub's Q7 reply only when it is for this student and the Worker keeps every rule: same word and tokens, the
+ * fixed preview URL with redirects off, Bearer parsing. Anything else is ignored and the built-in copy is used.
+ */
+export function trustHubWorker(info, { word, users }) {
+  try {
+    if (!info || info.id !== 'q-fix-idor-api-server' || info.word !== word || info.worker_name !== `${word}-notes`) return false;
+    const js = info.worker_js;
+    if (typeof js !== 'string' || js.length < 400 || js.length > 20000) return false;
+    const config = JSON.parse(info.wrangler_jsonc);
+    return config.name === `${word}-notes` && config.main === 'worker.js'
+      && users.every((u) => js.includes(`"${u.token}"`) && u.notes.every((n) => js.includes(`"${n.id}"`)))
+      && js.includes('redirect: "error"') && js.includes(`APPROVED_PREVIEW = ${JSON.stringify(PREVIEW_URL)}`) && js.includes('Bearer')
+      && !/\beval\b|new Function|XMLHttpRequest|importScripts/.test(js) && js.includes('await fetch(APPROVED_PREVIEW,') && (js.match(/\bfetch\(/g) || []).length === 2;
+  } catch {
+    return false;
+  }
+}
+
 export function notesWorkerJs({ users, notes }) {
   const userMap = Object.fromEntries(users.map((u) => [u.token, u.name]));
   const noteMap = Object.fromEntries(notes.map((n) => [String(n.id), { owner: n.owner, text: n.text }]));

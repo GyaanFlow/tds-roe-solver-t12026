@@ -1,5 +1,6 @@
 import { IDS, idorValues } from './generators.js';
-import { HUB_ORIGIN, notesWorkerJs, notesWranglerJson } from './notes-api.js';
+import { hubAnswers, t3ga7Path, wakeHub } from './api-client.js';
+import { HUB_ORIGIN, notesWorkerJs, notesWranglerJson, trustHubWorker } from './notes-api.js';
 import { bullets, card, details, guideResult, link, note, page, para, pre, steps, table } from './ga7-ui.js';
 
 export const id = IDS.idor;
@@ -7,12 +8,17 @@ export const title = 'Q7: Fix a leaky notes API';
 
 export async function solve(email) {
   const values = idorValues(email);
-  const { word, users, notes } = values;
+  const { word, users } = values;
   const name = `${word}-notes`;
   const [a, b] = users;
-  const enc = encodeURIComponent(String(email).trim().toLowerCase());
-  const file = (folder, fileName) => `curl.exe -fsS "${HUB_ORIGIN}/t3ga7/${enc}/files/${folder}/${fileName}" -o ${fileName}`;
-  const worker = notesWorkerJs(values);
+  // Wake the free helper server, then ask it for this student's files. Its reply is used only after it passes the checks in
+  // trustHubWorker; if it is asleep, offline or odd, the built-in copy of the same Worker is shown instead.
+  wakeHub();
+  const hub = await hubAnswers(email, 'q7');
+  const fromHub = trustHubWorker(hub, values);
+  const origin = hub?.origin || HUB_ORIGIN;
+  const file = (folder, fileName) => `curl.exe -fsS "${origin}${t3ga7Path(email, `/files/${folder}/${fileName}`)}" -o ${fileName}`;
+  const worker = fromHub ? hub.worker_js : notesWorkerJs(values);
 
   const sections = [
     card('Your personal values', table(['Item', 'Value'], [
@@ -75,11 +81,11 @@ export async function solve(email) {
     ])),
     note('Fix the code yourself first if you can: compare the starter on the exam page with the bullet list above. The finished code is here so nobody is stuck.'),
   ];
-  const guide = page({ title, chips: [{ text: word, tone: 'ok' }, { text: '1 mark' }], sections });
+  const guide = page({ title, chips: [{ text: word, tone: 'ok' }, { text: fromHub ? 'Code from the live helper server' : 'Built-in code (helper server asleep)', tone: fromHub ? 'ok' : 'warn' }, { text: '1 mark' }], sections });
   return guideResult({
     answer: `Deploy the fixed Worker named ${name}, then paste its address: https://${name}.<your-subdomain>.workers.dev`,
     variant: 'Student deploy: fixed notes API (Worker or Hugging Face Space)',
     guide,
-    debug: { word, name, users: users.map((u) => u.name) },
+    debug: { word, name, users: users.map((u) => u.name), source: fromHub ? `hub ${origin}` : 'built-in copy', hubReached: Boolean(hub) },
   });
 }
